@@ -49,7 +49,7 @@ const origins=new Map();board.forEach((x,i)=>{if(isOrb(x))origins.set(x,i);});
 if(!gravityStep(board))return false;
 draw();
 const rects=[...boardEl.children].map(cell=>cell.getBoundingClientRect());
-const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:120;
+const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:60;
 const animations=[];
 board.forEach((x,i)=>{if(!isOrb(x))return;const from=origins.get(x);if(from===i)return;
 const destination=rects[i],source=from===undefined?{left:destination.left,top:destination.top-(rects[9].top-rects[0].top)}:rects[from];

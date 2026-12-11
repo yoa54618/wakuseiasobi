@@ -3,10 +3,10 @@ import {objectiveProgress,objectiveProgressByKind,recordObjectiveRemovals} from 
 import {SKILLS,createSkillUses,castSkill} from './skills.js';
 import {specialOrbSvg} from './orb-visuals.js';
 import {GameAudio} from './audio.js';
-import {ALL_STAGES as STAGES,stageScoreKey} from './stages.js';
+import {ALL_STAGES as STAGES,stageScoreKey} from './stages.js?v=stage36-stars';
 import {readBest,saveBest} from './highscore.js';
 import {playSpecialRings} from './special-effect.js';
-import {orb,isOrb,isLine,matches,plan,blast,gravityStep,validMove,findMove,makeBoard,baseScore,adjacent,shuffleOrbs,combination,bonusLines,spreadAmoebas,obstacleCount,stageCleared,stageStars,bonusActivation,createBarriers,objectiveKinds,shouldBigBang} from './engine.js';
+import {orb,isOrb,isLine,matches,plan,blast,gravityStep,validMove,findMove,makeBoard,baseScore,adjacent,shuffleOrbs,combination,bonusLines,spreadAmoebas,obstacleCount,stageCleared,stageStars,bonusActivation,createBarriers,objectiveKinds,shouldBigBang} from './engine.js?v=stage36-stars';
 const $=s=>document.querySelector(s),boardEl=$('#board');
 const audio=new GameAudio({storage:scoreStorage()});
 const colors=['#fb5369','#ff9b49','#ffdc58','#63d6fa','#7cdd83','#be8cf4'],names=['赤・四角','橙・逆三角','黄・六角形','水色・丸','緑・小判型','紫・三角'];
@@ -14,7 +14,7 @@ const shapes=['<rect x="12" y="12" width="40" height="40" rx="7"/>','<path d="M7
 function svg(x){if(x.special==='s')return specialOrbSvg(x);const ring=x.special==='b'?`<g class="bomb-outline" style="--bomb-color:${colors[x.color]}" fill="none" stroke="${colors[x.color]}" stroke-width="2" transform="translate(32 32) scale(1.2) translate(-32 -32)">${shapes[x.color]}</g>`:(x.special==='v'||x.special==='h')?`<ellipse cx="32" cy="32" rx="30" ry="10" transform="rotate(${x.special==='v'?90:0} 32 32)" fill="none" stroke="#fff7d2" stroke-width="3"/>`:'';return `<svg class="orb" viewBox="0 0 64 64"><g fill="${colors[x.color]}" stroke="#ffffff60" stroke-width="2">${shapes[x.color]}</g><path d="M22 18L29 15" stroke="#fff9" stroke-width="4" stroke-linecap="round"/>${ring}</svg>`;}
 $('#legend').innerHTML=names.map((n,c)=>`<div>${svg(orb(c))}${n.split('・')[0]}</div>`).join('');
 let objectiveAchieved=0,objectiveAchievedByKind={};
-let board,barriers=Array(81).fill(0),score,moves,selected=null,busy=false,ended=false,lastHint=null,best=0,bonusPoints=0,failed=false;
+let board,barriers=Array(81).fill(0),score,moves,selected=null,busy=false,ended=false,lastHint=null,best=0,bonusPoints=0,failed=false,clearMovesUsed;
 let generatedStage=null;
 const activeStage=()=>generatedStage?.stage??STAGES[stageIndex];
 let stagePage=0,stageIndex=0,thresholds=STAGES[0].thresholds;
@@ -46,7 +46,7 @@ $('#backToCampaign').hidden=!generatedStage;
 $('#backToCampaign').disabled=busy;
 if(!boardEl.children.length)boardEl.innerHTML=markup;
 else{const template=document.createElement('template');template.innerHTML=markup;[...template.content.children].forEach((next,i)=>{const cell=boardEl.children[i];cell.className=next.className;cell.dataset.barrier=next.dataset.barrier;cell.disabled=next.disabled;cell.setAttribute('aria-label',next.getAttribute('aria-label'));cell.innerHTML=next.innerHTML;});}
-renderObjectiveHud();renderSkills();syncBombGlow();for(const ring of boardEl.querySelectorAll('.metal-ring'))for(const animation of ring.getAnimations())animation.startTime=0;$('#score').textContent=score.toLocaleString();$('#bestScore').textContent=generatedStage?'—':best.toLocaleString();$('#moves').textContent=moves;$('#bar').style.width=Math.min(100,score/thresholds[2]*100)+'%';const earned=failed?0:stageStars(activeStage(),board,score,barriers);$('#stars').textContent=[0,1,2].map(i=>i<earned?'★':'☆').join('　　 ');if(activeStage().objective)$('#stageGoal').textContent=moves+'手 / 残り '+(remainingObjective()+(objectiveKinds(activeStage()).length>1?'個':activeStage().objective.kind==='barrier'?'枚':'体'));$('#stageMapOpen').disabled=busy;$('#randomBoard').disabled=busy;$('#hint').disabled=busy||ended;$('#reset').disabled=busy;$('#blocks').disabled=busy||!!generatedStage||!!activeStage().objective;for(const button of document.querySelectorAll('[data-stage]'))button.disabled=busy||!stageUnlocked(+button.dataset.stage);}
+renderObjectiveHud();renderSkills();syncBombGlow();for(const ring of boardEl.querySelectorAll('.metal-ring'))for(const animation of ring.getAnimations())animation.startTime=0;$('#score').textContent=score.toLocaleString();$('#bestScore').textContent=generatedStage?'—':best.toLocaleString();$('#moves').textContent=moves;const stage=activeStage(),earned=failed?0:stageStars(stage,board,score,barriers,clearMovesUsed??stage.moves-moves);$('#bar').style.width=(stage.starMoveLimits?earned/3*100:Math.min(100,score/thresholds[2]*100))+'%';$('#stars').textContent=[0,1,2].map(i=>i<earned?'★':'☆').join('　　 ');if(activeStage().objective)$('#stageGoal').textContent=moves+'手 / 残り '+(remainingObjective()+(objectiveKinds(activeStage()).length>1?'個':activeStage().objective.kind==='barrier'?'枚':'体'));$('#stageMapOpen').disabled=busy;$('#randomBoard').disabled=busy;$('#hint').disabled=busy||ended;$('#reset').disabled=busy;$('#blocks').disabled=busy||!!generatedStage||!!activeStage().objective;for(const button of document.querySelectorAll('[data-stage]'))button.disabled=busy||!stageUnlocked(+button.dataset.stage);}
 async function fallStep(){
 const origins=new Map();board.forEach((x,i)=>{if(isOrb(x))origins.set(x,i);});
 if(!gravityStep(board))return false;
@@ -67,7 +67,7 @@ function scoreStorage(){try{return window.localStorage;}catch{return null;}}
 function savedStars(stage){const key=stageScoreKey(stage.id,stage.objective?true:$('#blocks').checked),storage=scoreStorage();try{if(storage?.getItem(key+':stars')!==null&&storage?.getItem(key+':stars')!==undefined)return readBest(storage,key+':stars');}catch{}return stage.objective?0:stage.thresholds.filter(t=>readBest(storage,key)>=t).length;}
 function stageUnlocked(index){return Number.isInteger(index)&&index>=0&&index<STAGES.length&&STAGES.slice(0,index).every(stage=>savedStars(stage)>=1);}
 
-function start(generated=null){generatedStage=generated;if($('#stageMap').open)$('#stageMap').close();stagePage=Math.floor(stageIndex/8);objectiveAchieved=0;objectiveAchievedByKind={};skillUses=createSkillUses();selectedSkill=null;$('#skillPanel').hidden=true;$('#skillTargetBar').hidden=true;audio.stopSE();if(!stageUnlocked(stageIndex))stageIndex=0;const stage=activeStage();audio.setBGM(stage.event?'event':'normal');thresholds=stage.thresholds;renderStages();document.documentElement.style.setProperty('--accent',stage.accent);$('#stageName').innerHTML=generatedStage?stage.name:'STAGE '+String(stage.id).padStart(2,'0')+' <small>'+stage.name+'</small>';$('#stageBriefTitle').textContent=stage.name;$('#stageBrief').textContent=stage.brief;$('#stageTip').textContent=stage.tip;$('#stageGoal').textContent=stage.moves+'手 / クリア '+thresholds[0].toLocaleString()+'点';$('#targets').innerHTML=thresholds.map(t=>'<span>★ '+t.toLocaleString()+'</span>').join('');best=generatedStage?0:readBest(scoreStorage(),bestKey());bonusPoints=0;failed=false;
+function start(generated=null){generatedStage=generated;if($('#stageMap').open)$('#stageMap').close();stagePage=Math.floor(stageIndex/8);objectiveAchieved=0;objectiveAchievedByKind={};skillUses=createSkillUses();selectedSkill=null;$('#skillPanel').hidden=true;$('#skillTargetBar').hidden=true;audio.stopSE();if(!stageUnlocked(stageIndex))stageIndex=0;const stage=activeStage();audio.setBGM(stage.event?'event':'normal');thresholds=stage.thresholds;renderStages();document.documentElement.style.setProperty('--accent',stage.accent);$('#stageName').innerHTML=generatedStage?stage.name:'STAGE '+String(stage.id).padStart(2,'0')+' <small>'+stage.name+'</small>';$('#stageBriefTitle').textContent=stage.name;$('#stageBrief').textContent=stage.brief;$('#stageTip').textContent=stage.tip;$('#stageGoal').textContent=stage.moves+'手 / クリア '+thresholds[0].toLocaleString()+'点';$('#targets').innerHTML=thresholds.map(t=>'<span>★ '+t.toLocaleString()+'</span>').join('');best=generatedStage?0:readBest(scoreStorage(),bestKey());bonusPoints=0;failed=false;clearMovesUsed=undefined;
 const includeBlocks=!!stage.objective||$('#blocks').checked;
 if(generatedStage){board=generatedStage.opening.map(piece=>({...piece}));}else{
 do {
@@ -111,7 +111,7 @@ if(remaining.initial.size){if(remaining.sources.length)await playSpecialRings(bo
 bonusPoints=score-before;
 }
 function finishStage(forceFailure=false){
-ended=true;failed=forceFailure;const stage=activeStage(),stars=forceFailure?0:stageStars(stage,board,score,barriers);
+ended=true;failed=forceFailure;const stage=activeStage(),stars=forceFailure?0:stageStars(stage,board,score,barriers,clearMovesUsed);
 audio.setBGM(stars?'clear':'titleFailed');if(!stars)void audio.se('failed');
 if(!generatedStage){
 const previousStars=savedStars(stage);saveBest(scoreStorage(),bestKey()+':stars',Math.max(previousStars,stars));
@@ -137,7 +137,7 @@ await playSpecialRings(boardEl,$('#fx'),targets,combo.sources,{lineTypes:[...com
 const removedAmoebas=await resolve(initial,[b,a],cross);
 const invasion=removedAmoebas===0?spreadAmoebas(board,Math.random,1):[];if(invasion.length){draw();for(const {to} of invasion)boardEl.children[to].classList.add('invaded');await sleep(250);}
 await finishAction();}
-async function finishAction(){const cleared=stageCleared(activeStage(),board,score,barriers);if(shouldBigBang(activeStage(),board,score,barriers))await perfectBonus();busy=false;if(!moves||(activeStage().objective&&cleared)||(cleared&&score>=thresholds[2])){finishStage();}else if(!findMove(board)){busy=true;await shuffleStalledBoard();busy=false;}else if(!activeStage().objective&&score>=thresholds[0])status('★クリア達成！ 残りの手数で次の星を目指せます。');draw();}boardEl.addEventListener('animationend',e=>{if(e.animationName==='hint-blink')e.target.classList.remove('hint');});
+async function finishAction(){const cleared=stageCleared(activeStage(),board,score,barriers);if(shouldBigBang(activeStage(),board,score,barriers)){clearMovesUsed=activeStage().moves-moves;await perfectBonus();}busy=false;if(!moves||(activeStage().objective&&cleared)||(cleared&&score>=thresholds[2])){finishStage();}else if(!findMove(board)){busy=true;await shuffleStalledBoard();busy=false;}else if(!activeStage().objective&&score>=thresholds[0])status('★クリア達成！ 残りの手数で次の星を目指せます。');draw();}boardEl.addEventListener('animationend',e=>{if(e.animationName==='hint-blink')e.target.classList.remove('hint');});
 let gesture=null,suppressClick=false;
 function restoreDrag(g){if(!g?.image)return;const image=g.image,transform=image.style.transform;image.style.transform='';image.style.zIndex='';if(g.dragged){const animation=image.animate([{transform},{transform:'translate(0,0)'}],{duration:140,easing:'ease-out'});return animation.finished;}return Promise.resolve();}
 function releaseCapture(g){if(boardEl.hasPointerCapture(g.id))boardEl.releasePointerCapture(g.id);}

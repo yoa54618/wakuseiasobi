@@ -1,0 +1,4 @@
+import {objectiveKinds} from './engine.js';
+export function objectiveProgress(stage,board,barriers,achieved=0){const kinds=objectiveKinds(stage);const remaining=kinds.reduce((sum,kind)=>sum+(kind==='barrier'?barriers.filter(hp=>hp>0).length:board.filter(x=>x?.kind===kind).length),0);return {achieved,remaining,total:achieved+remaining};}
+export function objectiveProgressByKind(stage,board,barriers,achieved={}){return objectiveKinds(stage).map(kind=>{const remaining=kind==='barrier'?barriers.filter(hp=>hp>0).length:board.filter(x=>x?.kind===kind).length,done=achieved[kind]??0;return {kind,achieved:done,remaining,total:done+remaining};});}
+export function recordObjectiveRemovals(before,after,achieved={}){const next={...achieved};for(const item of before){const remaining=after.find(x=>x.kind===item.kind)?.remaining??0;next[item.kind]=(next[item.kind]??0)+Math.max(0,item.remaining-remaining);}return next;}

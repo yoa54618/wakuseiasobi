@@ -6,7 +6,7 @@ import {GameAudio} from './audio.js';
 import {ALL_STAGES as STAGES,stageScoreKey} from './stages.js';
 import {readBest,saveBest} from './highscore.js';
 import {playSpecialRings} from './special-effect.js';
-import {orb,isOrb,isLine,matches,plan,blast,gravityStep,validMove,findMove,makeBoard,baseScore,adjacent,shuffleOrbs,combination,bonusLines,spreadAmoebas,obstacleCount,stageCleared,stageStars,bonusActivation,createBarriers,objectiveKinds,shouldBigBang} from './engine.js';
+import {orb,isOrb,isLine,matches,plan,blast,gravityStep,singleClearedColumn,validMove,findMove,makeBoard,baseScore,adjacent,shuffleOrbs,combination,bonusLines,spreadAmoebas,obstacleCount,stageCleared,stageStars,bonusActivation,createBarriers,objectiveKinds,shouldBigBang} from './engine.js';
 const $=s=>document.querySelector(s),boardEl=$('#board');
 const audio=new GameAudio({storage:scoreStorage()});
 const colors=['#fb5369','#ff9b49','#ffdc58','#63d6fa','#7cdd83','#be8cf4'],names=['赤・四角','橙・逆三角','黄・六角形','水色・丸','緑・小判型','紫・三角'];
@@ -44,9 +44,9 @@ function draw(){const markup=board.map((x,i)=>`<button class="cell ${selected===
 if(!boardEl.children.length)boardEl.innerHTML=markup;
 else{const template=document.createElement('template');template.innerHTML=markup;[...template.content.children].forEach((next,i)=>{const cell=boardEl.children[i];cell.className=next.className;cell.dataset.barrier=next.dataset.barrier;cell.disabled=next.disabled;cell.setAttribute('aria-label',next.getAttribute('aria-label'));cell.innerHTML=next.innerHTML;});}
 renderObjectiveHud();renderSkills();syncBombGlow();for(const ring of boardEl.querySelectorAll('.metal-ring'))for(const animation of ring.getAnimations())animation.startTime=0;$('#score').textContent=score.toLocaleString();$('#bestScore').textContent=randomPractice?'—':best.toLocaleString();$('#moves').textContent=moves;$('#bar').style.width=Math.min(100,score/thresholds[2]*100)+'%';const earned=failed?0:stageStars(STAGES[stageIndex],board,score,barriers);$('#stars').textContent=[0,1,2].map(i=>i<earned?'★':'☆').join('　　 ');if(STAGES[stageIndex].objective)$('#stageGoal').textContent=moves+'手 / 残り '+(remainingObjective()+(objectiveKinds(STAGES[stageIndex]).length>1?'個':STAGES[stageIndex].objective.kind==='barrier'?'枚':'体'));$('#stageMapOpen').disabled=busy;$('#randomBoard').disabled=busy;$('#hint').disabled=busy||ended;$('#reset').disabled=busy;$('#blocks').disabled=busy||!!STAGES[stageIndex].objective;for(const button of document.querySelectorAll('[data-stage]'))button.disabled=busy||!stageUnlocked(+button.dataset.stage);}
-async function fallStep(){
+async function fallStep(verticalColumn){
 const origins=new Map();board.forEach((x,i)=>{if(isOrb(x))origins.set(x,i);});
-if(!gravityStep(board))return false;
+if(!gravityStep(board,Math.random,verticalColumn))return false;
 draw();
 const rects=[...boardEl.children].map(cell=>cell.getBoundingClientRect());
 const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:180;
@@ -85,7 +85,8 @@ for(const i of step.clear){boardEl.children[i]?.classList.add('pop');if(effect.b
 $('#fx').innerHTML=step.lasers.map(l=>'<div class="laser '+(l.vertical?'v':'h')+'" style="'+(l.vertical?'left':'top')+':'+((l.vertical?l.index%9:Math.floor(l.index/9))+.5)/9*100+'%"></div>').join('')+step.bombs.map(i=>'<div class="bomb-burst" style="left:'+(i%9-1)/9*100+'%;top:'+(Math.floor(i/9)-1)/9*100+'%"></div>').join('')+step.areaBombs.map(({center,radius})=>'<div class="bomb-burst" style="left:'+(center%9-radius)/9*100+'%;top:'+(Math.floor(center/9)-radius)/9*100+'%;width:'+(radius*2+1)/9*100+'%;height:'+(radius*2+1)/9*100+'%"></div>').join('');
 await sleep(350);$('#fx').innerHTML='';
 }
-if(created.size)void audio.se('specialSpawn');draw();await sleep(130);let steps=0;while(steps++<100&&await fallStep()){}initial=null;preferred=[];cross=null;combo++;await sleep(170);
+const verticalColumn=singleClearedColumn(before,board);
+if(created.size)void audio.se('specialSpawn');draw();await sleep(130);let steps=0;while(steps++<100&&await fallStep(verticalColumn)){}initial=null;preferred=[];cross=null;combo++;await sleep(170);
 if(autoBonus){const next=bonusActivation(board);if(next.initial.size){
 status('BONUS CHAIN　追加の特殊オーブを発動します。');
 if(next.sources.length)await playSpecialRings(boardEl,$('#fx'),next.targets,next.sources,{sourceByTarget:next.sourceByTarget});
@@ -131,7 +132,7 @@ status('スペシャルオーブ：対象へリングを送っています。');
 await playSpecialRings(boardEl,$('#fx'),targets,combo.sources,{lineTypes:[...combo.transforms.values()].some(type=>type==='v'||type==='h')?combo.transforms:undefined,onArrival:i=>{if(combo.transforms.has(i)){board[i].special=combo.transforms.get(i);draw();}}});if(combo.transforms.size)void audio.se('specialSpawn');
 }
 const removedAmoebas=await resolve(initial,[b,a],cross);
-const invasion=spreadAmoebas(board,Math.random,removedAmoebas>0?1:Infinity);if(invasion.length){draw();for(const {to} of invasion)boardEl.children[to].classList.add('invaded');await sleep(250);}
+const invasion=removedAmoebas===0?spreadAmoebas(board,Math.random,1):[];if(invasion.length){draw();for(const {to} of invasion)boardEl.children[to].classList.add('invaded');await sleep(250);}
 await finishAction();}
 async function finishAction(){const cleared=stageCleared(STAGES[stageIndex],board,score,barriers);if(shouldBigBang(STAGES[stageIndex],board,score,barriers))await perfectBonus();busy=false;if(!moves||(STAGES[stageIndex].objective&&cleared)||(cleared&&score>=thresholds[2])){finishStage();}else if(!findMove(board)){busy=true;await shuffleStalledBoard();busy=false;}else if(!STAGES[stageIndex].objective&&score>=thresholds[0])status('★クリア達成！ 残りの手数で次の星を目指せます。');draw();}boardEl.addEventListener('animationend',e=>{if(e.animationName==='hint-blink')e.target.classList.remove('hint');});
 let gesture=null,suppressClick=false;

@@ -42,7 +42,21 @@ if(adjacencySources.has(i))for(const j of [i-9,i+9,i-1,i+1])if(j>=0&&j<81&&adjac
 const barrierDamage=new Set();let count=0;for(const i of clear)if(isOrb(board[i])){if(barriers?.[i]>0){barriers[i]--;barrierDamage.add(i);count++;}count++;board[i]=null;}for(const i of damage){count++;if(--board[i].hp===0)board[i]=null;}for(const [i,x] of created)board[i]=x;
 return {count,lasers,bombs,clear,damage,barrierDamage,events:events.filter(Boolean)};
 }
-export function gravityStep(board,random=Math.random){let moved=false;for(let row=8;row>0;row--)for(let col=0;col<9;col++){const i=row*9+col;if(board[i])continue;const above=i-9;if(isOrb(board[above])){board[i]=board[above];board[above]=null;moved=true;continue;} // Slide around an obstruction, never through it.
+export function singleClearedColumn(before,board){
+  let column;
+  for(let i=0;i<board.length;i++){
+    if(!before[i]||board[i])continue;
+    if(column!==undefined&&column!==i%SIZE)return undefined;
+    column=i%SIZE;
+  }
+  return column;
+}
+export function gravityStep(board,random=Math.random,verticalColumn){let moved=false;for(let row=8;row>0;row--)for(let col=0;col<9;col++){const i=row*9+col;if(board[i])continue;const above=i-9;if(isOrb(board[above])){board[i]=board[above];board[above]=null;moved=true;continue;}
+if(col===verticalColumn){
+  let source=above;
+  while(source>=0&&!board[source])source-=SIZE;
+  if(source<0||isOrb(board[source]))continue;
+}
 for(const dc of (row%2?[ -1,1 ]:[1,-1])){const c=col+dc,j=above+dc;if(c<0||c>=9||!isOrb(board[j]))continue;if(board[i+dc]===null)continue;board[i]=board[j];board[j]=null;moved=true;break;}}
 for(let c=0;c<9;c++)if(!board[c]){board[c]=orb(Math.floor(random()*6));moved=true;}return moved;}
 export function validMove(board,a,b){if(!adjacent(a,b)||!isOrb(board[a])||!isOrb(board[b]))return false;if(board[a].special==='s'||board[b].special==='s'||(isLine(board[a])&&isLine(board[b]))||(isLine(board[a])&&board[b].special==='b')||(board[a].special==='b'&&isLine(board[b]))||(board[a].special==='b'&&board[b].special==='b'))return true;[board[a],board[b]]=[board[b],board[a]];const ok=matches(board).some(r=>r.cells.includes(a)||r.cells.includes(b));[board[a],board[b]]=[board[b],board[a]];return ok;}

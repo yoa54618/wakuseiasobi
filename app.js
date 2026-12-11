@@ -42,6 +42,8 @@ $('#objectiveHud').innerHTML=rows.map(row=>'<div class="objective-row" data-obje
 }
 
 function draw(){const markup=board.map((x,i)=>`<button class="cell ${selected===i?'selected':''} " data-i="${i}" data-barrier="${barriers[i]}" role="gridcell" aria-label="${Math.floor(i/9)+1}行${i%9+1}列 ${!x?'空白':x.hp?obstacleLabel(x):x.special==='s'?'スペシャル':names[x.color]+(x.special==='v'?' バーティカル':x.special==='h'?' ホリゾンタル':x.special==='b'?' ボム':'')}" ${busy||ended?'disabled':''}>${!x?'':x.hp?obstacleSvg(x):svg(x)}</button>`).join('');
+$('#backToCampaign').hidden=!generatedStage;
+$('#backToCampaign').disabled=busy;
 if(!boardEl.children.length)boardEl.innerHTML=markup;
 else{const template=document.createElement('template');template.innerHTML=markup;[...template.content.children].forEach((next,i)=>{const cell=boardEl.children[i];cell.className=next.className;cell.dataset.barrier=next.dataset.barrier;cell.disabled=next.disabled;cell.setAttribute('aria-label',next.getAttribute('aria-label'));cell.innerHTML=next.innerHTML;});}
 renderObjectiveHud();renderSkills();syncBombGlow();for(const ring of boardEl.querySelectorAll('.metal-ring'))for(const animation of ring.getAnimations())animation.startTime=0;$('#score').textContent=score.toLocaleString();$('#bestScore').textContent=generatedStage?'—':best.toLocaleString();$('#moves').textContent=moves;$('#bar').style.width=Math.min(100,score/thresholds[2]*100)+'%';const earned=failed?0:stageStars(activeStage(),board,score,barriers);$('#stars').textContent=[0,1,2].map(i=>i<earned?'★':'☆').join('　　 ');if(activeStage().objective)$('#stageGoal').textContent=moves+'手 / 残り '+(remainingObjective()+(objectiveKinds(activeStage()).length>1?'個':activeStage().objective.kind==='barrier'?'枚':'体'));$('#stageMapOpen').disabled=busy;$('#randomBoard').disabled=busy;$('#hint').disabled=busy||ended;$('#reset').disabled=busy;$('#blocks').disabled=busy||!!generatedStage||!!activeStage().objective;for(const button of document.querySelectorAll('[data-stage]'))button.disabled=busy||!stageUnlocked(+button.dataset.stage);}
@@ -162,8 +164,8 @@ boardEl.addEventListener('click',e=>{if(suppressClick){suppressClick=false;retur
 const SECTORS=['はじまりの宙域','巡る星の庭','星海の航路','異形の星域','境界の実験場'];
 function stageButton(stage,i,detail=false){const stars=savedStars(stage),locked=!stageUnlocked(i);return '<button type="button" data-stage="'+i+'" '+(locked?'disabled':'')+' aria-label="ステージ'+stage.id+' '+stage.name+(locked?' 未解放':'')+'" aria-current="'+(i===stageIndex&&!generatedStage?'step':'false')+'"><span>'+String(stage.id).padStart(2,'0')+(detail?'　'+stage.name:'')+'</span><small>'+(locked?'🔒':'★'.repeat(stars)+'☆'.repeat(3-stars))+(detail?'　'+stage.moves+'手 / '+(objectiveKinds(stage).length?objectiveKinds(stage).map(k=>({amoeba:'侵食',metal:'コア',barrier:'バリア'}[k])).join('＋'):stage.thresholds[0].toLocaleString()+'点'):'')+'</small></button>';}
 function renderStages(){
-$('#campaignProgress').textContent='宙域 '+(Math.floor(stageIndex/8)+1)+' / '+Math.ceil(STAGES.length/8)+'　STAGE '+String(stageIndex+1).padStart(2,'0')+' / '+STAGES.length;
-$('#stageSelect').innerHTML=STAGES.flatMap((stage,i)=>Math.abs(i-stageIndex)<=1?[stageButton(stage,i)]:[]).join('');
+$('#campaignProgress').textContent=generatedStage?'ランダムステージ':'宙域 '+(Math.floor(stageIndex/8)+1)+' / '+Math.ceil(STAGES.length/8)+'　STAGE '+String(stageIndex+1).padStart(2,'0')+' / '+STAGES.length;
+$('#stageSelect').innerHTML=generatedStage?'':STAGES.flatMap((stage,i)=>Math.abs(i-stageIndex)<=1?[stageButton(stage,i)]:[]).join('');
 $('#stageChapters').innerHTML=SECTORS.map((name,page)=>'<button type="button" data-chapter="'+page+'" aria-pressed="'+(page===stagePage)+'">'+String(page*8+1).padStart(2,'0')+'–'+String(Math.min(STAGES.length,page*8+8)).padStart(2,'0')+' '+name+'</button>').join('');
 $('#stageMapGrid').innerHTML=STAGES.slice(stagePage*8,stagePage*8+8).map((stage,k)=>stageButton(stage,stagePage*8+k,true)).join('');
 }
@@ -173,7 +175,13 @@ $('#stageMapOpen').onclick=()=>{if(busy)return;stagePage=Math.floor(stageIndex/8
 $('#stageMapClose').onclick=()=>{$('#stageMap').close();void audio.se('close');};
 $('#stageChapters').onclick=e=>{const button=e.target.closest('[data-chapter]');if(!button)return;stagePage=+button.dataset.chapter;renderStages();void audio.se('tap');};
 $('#nextStage').onclick=()=>{if(!busy&&stageIndex<STAGES.length-1&&stageUnlocked(stageIndex+1)){stageIndex++;start();void audio.se('open');}};
-$('#hint').onclick=()=>{void audio.se('tap');lastHint=findMove(board);draw();if(lastHint)for(const i of lastHint)boardEl.children[i].classList.add('hint');status('光っている2つのオーブを入れ替えられます。');};$('#reset').onclick=()=>{start();void audio.se('systemCancel');};$('#randomBoard').onclick=()=>{if(!busy){start(generateStage());void audio.se('open');}};$('#again').onclick=()=>{start(generatedStage);void audio.se('open');};$('#blocks').onchange=()=>{start();void audio.se('open');};initSkills();start();
+$('#hint').onclick=()=>{void audio.se('tap');lastHint=findMove(board);draw();if(lastHint)for(const i of lastHint)boardEl.children[i].classList.add('hint');status('光っている2つのオーブを入れ替えられます。');};
+$('#reset').onclick=()=>{start(generatedStage);void audio.se('systemCancel');};
+$('#randomBoard').onclick=()=>{if(!busy){start(generateStage());void audio.se('open');}};
+$('#backToCampaign').onclick=()=>{start();void audio.se('close');};
+$('#again').onclick=()=>{start(generatedStage);void audio.se('open');};
+$('#blocks').onchange=()=>{start();void audio.se('open');};
+initSkills();start();
 
 
 

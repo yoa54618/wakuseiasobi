@@ -87,9 +87,8 @@ return spread;
 export const obstacleCount=(board,kind)=>board.filter(x=>x?.kind===kind).length;
 export const objectiveKinds=stage=>stage.objective?.kinds??(stage.objective?[stage.objective.kind]:[]);
 export function stageCleared(stage,board,score,barriers=[]){const kinds=objectiveKinds(stage);return kinds.length?kinds.every(kind=>kind==='barrier'?barriers.every(hp=>hp===0):obstacleCount(board,kind)===0):score>=stage.thresholds[0];}
-export function stageStars(stage,board,score,barriers=[],movesUsed){
+export function stageStars(stage,board,score,barriers=[]){
   if(!stageCleared(stage,board,score,barriers))return 0;
-  if(stage.starMoveLimits)return 1+stage.starMoveLimits.filter(limit=>movesUsed<=limit).length;
   return Math.max(1,stage.thresholds.filter(t=>score>=t).length);
 }
 export function bonusActivation(board){

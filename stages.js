@@ -1,4 +1,4 @@
-import {CHALLENGE_STAGES} from './challenge-stages.js?v=stage36-stars';
+import {CHALLENGE_STAGES} from './challenge-stages.js?v=stage36-score';
 import {EXPANSION_STAGES} from './new-stages.js';
 export const STAGES=[
 {id:1,name:'はじまりの惑星',subtitle:'FIRST LIGHT',moves:25,thresholds:[1200,2400,3600],accent:'#c1a5ff',brief:'中央の小さな障害をほどきながら、連鎖の感覚をつかむ最初の惑星です。',tip:'まずは4個消し。ラインオーブで中央のブロックを狙ってみましょう。',blocks:[[30,1],[32,1],[39,2],[41,2],[48,3],[50,3]]},
